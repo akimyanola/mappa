@@ -727,8 +727,8 @@ async function start() {
 }
 $('search').onsubmit = e => e.preventDefault();
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
-// Primo accesso: la parola non viene salvata, resta solo il segno che l'app è stata aperta.
-const OPENED = 'europa-aperta';
+// Primo accesso: la parola apre la prima nota cifrata e non viene salvata.
+const OPENED = 'europa-aperta-2';
 let opened = false;
 try { opened = !!localStorage.getItem(OPENED); } catch {}
 async function unlock(word) {
@@ -738,7 +738,7 @@ async function unlock(word) {
   const text = word.normalize('NFC').toLowerCase().trim().split(/\s+/).join(' ');
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: raw.slice(0, 16), iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
-  await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(16, 28) }, key, raw.slice(28));
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(16, 28) }, key, raw.slice(28))));
 }
 if (!opened) {
   const lock = $('lock'), btn = lock.querySelector('button');
@@ -749,7 +749,9 @@ if (!opened) {
     e.preventDefault();
     btn.disabled = true; $('wrong').textContent = 'Controllo…';
     try {
-      await unlock($('word').value);
+      const seed = await unlock($('word').value);
+      pins = merge(seed).next; store();
+      if (map) { markers.forEach(m => m.remove()); markers.clear(); pins.forEach(draw); arrange(); }
       try { localStorage.setItem(OPENED, '1'); } catch {}
       opened = true; $('word').value = ''; lock.close();
     } catch (err) {
