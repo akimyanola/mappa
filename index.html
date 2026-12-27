@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Ho scopato qui</title>
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ho scopato qui">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
+<style>
+:root{--ink:#111;--soft:#1c1c1c;--line:#3a3a3a;--mute:#a3a3a3;--paper:#f1f1f1;--serif:ui-serif,"New York",Georgia,"Times New Roman",serif;--sans:-apple-system,"Helvetica Neue",Arial,sans-serif}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--ink);color:var(--paper);font:16px/1.45 var(--sans);overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+:focus-visible{outline:2px solid var(--paper);outline-offset:2px}
+header{display:flex;align-items:center;gap:12px;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid var(--line)}
+header img{width:34px;height:34px;border-radius:9px}
+h1{font:400 21px/1 var(--serif);margin:0;margin-right:auto;white-space:nowrap}
+nav{display:flex;gap:18px}
+nav button{color:var(--mute);padding:0;border-bottom:1px solid transparent}
+nav button[aria-selected=true]{color:var(--paper);border-color:var(--paper)}
+main{position:relative;flex:1;min-height:0}
+#map{position:absolute;inset:0;background:#ffe1e8}
+#map.placing canvas{cursor:crosshair}
+.pin{width:44px;height:44px;padding:4px;background:none}
+.pin img{display:block;width:36px;height:36px;filter:drop-shadow(0 0 1px #7a1233) drop-shadow(0 2px 5px #7a1233aa)}
+.pin.active img{width:44px;height:44px;margin:-4px}
+.zones{position:absolute;top:12px;left:12px;display:flex;gap:8px}
+.zones button{padding:0 18px;background:var(--ink);border-radius:22px}
+#add{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:var(--ink);border-radius:26px;height:52px;padding:0 24px;white-space:nowrap;box-shadow:0 6px 24px #0005}
+#add[aria-pressed=true]{background:var(--paper);color:var(--ink)}
+#msg{position:absolute;left:50%;bottom:98px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--ink);padding:8px 16px;border-radius:12px;font-size:14px;text-align:center;pointer-events:none}
+#msg:empty{display:none}
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:5;background:#f0b3c2 url(rabbits.jpg) 0 0/340px;color:#5c1029;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-width:460px;box-shadow:0 0 40px #0006}
+#sheet :focus-visible{outline-color:#a81e4b}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}
+#sheet h2,#date,#sheet textarea,#del,#more{background:#fffaf8;color:#5c1029;border:0;border-radius:22px}
+#sheet h2{font:400 22px/44px var(--serif);margin:0;padding:0 18px}
+#date{height:44px;padding:0 16px;font:16px var(--sans);color-scheme:light;-webkit-appearance:none;appearance:none}
+textarea{display:block;width:100%;height:120px;resize:none;background:var(--soft);color:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px;font:16px/1.45 var(--sans)}
+textarea::placeholder{color:var(--mute)}
+.row{display:flex;justify-content:space-between;margin-top:12px}
+.row button{padding:0 18px;border-radius:22px}
+#sheet textarea{border-radius:16px}
+#sheet textarea::placeholder{color:#96566b}
+#save{background:#a81e4b;color:#fff}
+#notes{position:absolute;inset:0;z-index:6;overflow:auto;background:radial-gradient(90% 60% at 85% 0,#4a4a4a,#1d1d1d 60%,#111)}
+#notes::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.13;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E")}
+ol{position:relative;list-style:none;margin:0 auto;padding:12px 20px 48px;max-width:680px}
+li button{display:grid;grid-template-columns:64px 1fr;width:100%;text-align:left;padding:20px 0;border-bottom:1px solid #fff3}
+li .n{font:400 38px/1 var(--serif)}
+li .t{white-space:pre-wrap;overflow-wrap:anywhere}
+li .t.none{color:#bdbdbd;font-style:italic}
+li small{display:block;color:#bdbdbd;margin-top:6px;font-size:13px}
+#empty{position:relative;max-width:320px;margin:18vh auto 0;padding:0 20px;text-align:center;font:400 22px/1.35 var(--serif)}
+@media(max-width:380px){h1{font-size:17px}nav{gap:12px}}
+@media(min-width:700px){#sheet{left:16px;bottom:34px;width:400px;border-radius:16px;padding:20px}}
+/* Pulsanti leggeri sulla mappa */
+.zones button,#add,#msg{background:#fffc;color:#111;font-size:15px;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 1px 6px #7a123326}
+.zones button{min-height:36px;padding:0 14px;position:relative}
+.zones button::after{content:"";position:absolute;inset:-4px}
+#add{height:44px;padding:0 20px;bottom:36px}
+#msg{bottom:92px;font-size:14px}
+.zones button:hover,#add:hover{background:#fff}
+#add[aria-pressed=true]{background:#111;color:#fff}
+#map .maplibregl-ctrl-group{background:#fffc;box-shadow:0 1px 6px #7a123326;border-radius:12px}
+#map .maplibregl-ctrl-group button{width:36px;height:36px;min-height:36px}
+/* Ricerca indirizzo */
+#search{position:absolute;top:12px;left:12px;right:12px;max-width:460px;z-index:4;display:flex;background:#fffffff0;color:#111;border-radius:22px;box-shadow:0 1px 6px #7a123326}
+#search:focus-within{box-shadow:0 0 0 2px #a81e4b}
+#q{flex:1;min-width:0;height:44px;border:0;background:none;color:#111;font:16px var(--sans);padding:0 8px 0 18px;outline:0;-webkit-appearance:none;appearance:none}
+#q::placeholder{color:#666}
+#search>button{padding:0 18px}
+#found{position:absolute;top:50px;left:0;right:0;margin:0;padding:6px;list-style:none;background:#fff;border-radius:18px;box-shadow:0 6px 24px #7a123340;max-height:46vh;overflow:auto}
+#found button,#found p{display:block;width:100%;margin:0;text-align:left;padding:10px 12px;border-radius:12px;font-size:15px;line-height:1.3}
+#found button:hover,#found button:focus-visible{background:#ffe1e8}
+#found small{display:block;color:#666;font-size:13px;margin-top:2px}
+.zones{top:66px}
+#map .maplibregl-ctrl-top-right{top:56px}
+.target{width:22px;height:22px;border-radius:50%;border:3px solid #111;background:#fff8;pointer-events:none}
+.row{gap:8px}
+.row button{white-space:nowrap}
+@media(max-width:380px){.row button{padding:0 14px}}
+/* Esportazione */
+#export{position:relative;display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:680px;margin:0 auto;padding:16px 20px 0}
+#export span{margin-right:auto;color:#bdbdbd;font-size:15px}
+#export button{padding:0 18px;border:1px solid #fff6;border-radius:22px;font-size:15px}
+#export button:hover{background:#fff2}
+#export p{flex-basis:100%;margin:0;font-size:14px;color:#bdbdbd}
+#export p:empty{display:none}
+@media(max-width:400px){.zones{gap:6px}.zones button{padding:0 12px}}
+#lock{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;padding:24px;border:0;background:#f0b3c2 url(rabbits.jpg) 0 0/340px;color:#5c1029}
+#lock[open]{display:grid;place-items:center}
+#lock form{width:min(100%,340px);background:#fffaf8;border-radius:22px;padding:24px;text-align:center}
+#lock label{display:block;font:400 24px/1.2 var(--serif);margin-bottom:16px}
+#lock input{width:100%;height:50px;border:1px solid #d9718f;border-radius:14px;background:#fff;color:#5c1029;font:18px var(--sans);text-align:center;padding:0 12px}
+#lock p{min-height:22px;margin:10px 0;font-size:15px}
+#lock button{width:100%;height:50px;border-radius:25px;background:#a81e4b;color:#fff;font-weight:600}
+#lock button:disabled{opacity:.6}
+#lock :focus-visible{outline-color:#a81e4b}
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.svg?v=2" alt=""><h1>Ho scopato qui</h1>
+  <nav role="tablist">
+    <button role="tab" id="tabMap" aria-selected="true">Mappa</button>
+    <button role="tab" id="tabNotes" aria-selected="false">Note</button>
+  </nav>
+</header>
+<dialog id="lock">
+  <form>
+    <label for="word">Parola segreta</label>
+    <input id="word" type="password" autocomplete="off" autocapitalize="none" required>
+    <p id="wrong" role="alert"></p>
+    <button>Entra</button>
+  </form>
+</dialog>
+<main>
+  <div id="map"></div>
+  <form id="search" role="search">
+    <input id="q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Cerca un indirizzo" aria-label="Cerca un indirizzo">
+    <button>Cerca</button>
+    <ul id="found" hidden></ul>
+  </form>
+  <div class="zones"><button id="world">Mondo</button><button id="europe">Europa</button><button id="rimini">Rimini</button></div>
+  <div id="msg" role="status"></div>
+  <button id="add" aria-pressed="false">Metti un segnaposto</button>
+  <form id="sheet" hidden>
+    <div class="top"><h2>Chi</h2><input type="date" id="date" aria-label="Data" required></div>
+    <textarea id="text" aria-label="Nota" placeholder="Cos'è successo qui?"></textarea>
+    <div class="row"><button type="button" id="del">Elimina</button><button type="button" id="more">Un altro qui</button><button id="save">Fatto</button></div>
+  </form>
+  <section id="notes" hidden><p id="empty">Ancora niente. Metti il primo segnaposto sulla mappa.</p><div id="export"><span>Salva l'elenco</span><button id="toPdf">PDF</button><button id="toTxt">Testo</button><button id="fromPdf">Carica da PDF</button><input type="file" id="pdfFile" accept="application/pdf,.pdf" hidden><p id="exMsg" role="status"></p><p>Il PDF salvato contiene anche le note. Sul nuovo telefono tocca «Carica da PDF» e scegli quel file.</p></div>
+    <ol id="list"></ol></section>
+</main>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+const $ = id => document.getElementById(id), KEY = 'europa-note';
+// L'ordine indica l'importanza: se manca spazio restano le prime.
+const CITIES = [["Roma", 12.5, 41.9], ["Rimini", 12.57, 44.06], ["Parigi", 2.35, 48.86], ["Londra", -0.13, 51.51], ["Madrid", -3.7, 40.42], ["Berlino", 13.4, 52.52], ["Mosca", 37.62, 55.75], ["Istanbul", 28.98, 41.01], ["Atene", 23.73, 37.98], ["Lisbona", -9.14, 38.72], ["Stoccolma", 18.07, 59.33], ["Kiev", 30.52, 50.45], ["Varsavia", 21.01, 52.23], ["Vienna", 16.37, 48.21], ["Dublino", -6.26, 53.35], ["Oslo", 10.75, 59.91], ["Helsinki", 24.94, 60.17], ["Reykjavík", -21.94, 64.15], ["Bucarest", 26.1, 44.43], ["Budapest", 19.04, 47.5], ["Milano", 9.19, 45.46], ["Barcellona", 2.17, 41.39], ["Copenaghen", 12.57, 55.68], ["Amsterdam", 4.9, 52.37], ["Praga", 14.42, 50.09], ["Minsk", 27.56, 53.9], ["San Pietroburgo", 30.32, 59.94], ["Sofia", 23.32, 42.7], ["Belgrado", 20.46, 44.82], ["Napoli", 14.27, 40.85], ["Palermo", 13.36, 38.12], ["Monaco di Baviera", 11.58, 48.14], ["Bruxelles", 4.35, 50.85], ["Zurigo", 8.54, 47.38], ["Edimburgo", -3.19, 55.95], ["Siviglia", -5.98, 37.39], ["Riga", 24.11, 56.95], ["Vilnius", 25.28, 54.69], ["Tallinn", 24.75, 59.44], ["Zagabria", 15.98, 45.81], ["Cagliari", 9.11, 39.22], ["Marsiglia", 5.37, 43.3], ["Amburgo", 9.99, 53.55], ["Venezia", 12.33, 45.44], ["Firenze", 11.26, 43.77], ["Torino", 7.69, 45.07], ["Bologna", 11.34, 44.49], ["Genova", 8.93, 44.41], ["Bari", 16.87, 41.12], ["Lione", 4.84, 45.76], ["Bordeaux", -0.58, 44.84], ["Valencia", -0.38, 39.47], ["Porto", -8.61, 41.15], ["Bilbao", -2.93, 43.26], ["Colonia", 6.96, 50.94], ["Francoforte", 8.68, 50.11], ["Ginevra", 6.14, 46.2], ["Berna", 7.45, 46.95], ["Lussemburgo", 6.13, 49.61], ["Lubiana", 14.51, 46.06], ["Bratislava", 17.11, 48.15], ["Cracovia", 19.94, 50.06], ["Sarajevo", 18.41, 43.86], ["Podgorica", 19.26, 42.44], ["Tirana", 19.82, 41.33], ["Skopje", 21.43, 42.0], ["Pristina", 21.17, 42.66], ["Chisinau", 28.86, 47.01], ["Salonicco", 22.94, 40.64], ["Odessa", 30.72, 46.48], ["Leopoli", 24.03, 49.84], ["Göteborg", 11.97, 57.71], ["Bergen", 5.32, 60.39], ["Trondheim", 10.4, 63.43], ["Tromsø", 18.96, 69.65], ["Manchester", -2.24, 53.48], ["La Valletta", 14.51, 35.9], ["Nicosia", 33.38, 35.17], ["Kazan", 49.11, 55.8], ["Danzica", 18.65, 54.35], ["Nizza", 7.27, 43.7],
+  ["New York", -74.01, 40.71], ["Los Angeles", -118.24, 34.05], ["Città del Messico", -99.13, 19.43], ["San Paolo", -46.63, -23.55], ["Buenos Aires", -58.38, -34.6], ["Il Cairo", 31.24, 30.04], ["Città del Capo", 18.42, -33.92], ["Nairobi", 36.82, -1.29], ["Lagos", 3.38, 6.52], ["Dubai", 55.27, 25.2], ["Delhi", 77.21, 28.61], ["Pechino", 116.41, 39.9], ["Tokyo", 139.69, 35.69], ["Bangkok", 100.5, 13.76], ["Singapore", 103.82, 1.35], ["Sydney", 151.21, -33.87], ["Toronto", -79.38, 43.65], ["Chicago", -87.63, 41.88], ["Miami", -80.19, 25.76], ["San Francisco", -122.42, 37.77], ["Vancouver", -123.12, 49.28], ["L'Avana", -82.38, 23.13], ["Bogotà", -74.07, 4.71], ["Lima", -77.04, -12.05], ["Santiago del Cile", -70.67, -33.45], ["Rio de Janeiro", -43.17, -22.91], ["Casablanca", -7.59, 33.57], ["Tel Aviv", 34.78, 32.09], ["Teheran", 51.39, 35.69], ["Mumbai", 72.88, 19.08], ["Hong Kong", 114.17, 22.32], ["Shanghai", 121.47, 31.23], ["Seul", 126.98, 37.57], ["Giacarta", 106.85, -6.21], ["Denpasar", 115.22, -8.65], ["Melbourne", 144.96, -37.81], ["Auckland", 174.76, -36.85], ["Tbilisi", 44.79, 41.72], ["Erevan", 44.51, 40.18], ["Almaty", 76.89, 43.24], ["Tashkent", 69.24, 41.3]
+];
+let pins = [];
+try { pins = JSON.parse(localStorage.getItem(KEY)) || []; } catch {}
+const markers = new Map();
+let current = null, placing = false, timer, map;
+
+function say(t, ms) { clearTimeout(timer); $('msg').textContent = t; if (ms) timer = setTimeout(() => $('msg').textContent = '', ms); }
+function store() {
+  try { localStorage.setItem(KEY, JSON.stringify(pins)); }
+  catch { say('Impossibile salvare: il browser blocca la memorizzazione dei dati'); }
+}
+const title = p => p.place || p.lat.toFixed(4) + ', ' + p.lng.toFixed(4);
+const isoDay = at => { const d = new Date(at); return [String(d.getFullYear()).padStart(4, '0'), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+const date = p => new Date(p.at).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+function placeName(pt) {
+  const nameOf = f => f.properties['name:it'] || f.properties['name:latin'] || f.properties.name;
+  const nearest = (layer, max, ok = () => true) => {
+    let best = null, bestD = max;
+    for (const f of map.querySourceFeatures('openmaptiles', { sourceLayer: layer })) {
+      if (!nameOf(f) || !ok(f)) continue;
+      const g = f.geometry;
+      const lines = g.type === 'Point' ? [[g.coordinates]] : g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      for (const line of lines) {
+        const q = line.map(c => map.project(c));
+        for (let i = 0; i < q.length; i++) {
+          const a = q[i], b = q[i + 1] || a, dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+          const k = len ? Math.max(0, Math.min(1, ((pt.x - a.x) * dx + (pt.y - a.y) * dy) / len)) : 0;
+          const d = Math.hypot(pt.x - a.x - k * dx, pt.y - a.y - k * dy);
+          if (d < bestD) { bestD = d; best = nameOf(f); }
+        }
+      }
+    }
+    return best;
+  };
+  if (map.getZoom() < 5) {
+    const near = CITIES.map(([n, lng, lat]) => { const q = map.project([lng, lat]); return [Math.hypot(q.x - pt.x, q.y - pt.y), n]; }).sort((a, b) => a[0] - b[0])[0];
+    if (near[0] < 20) return near[1];
+  }
+  const street = map.getZoom() >= 13 && nearest('transportation_name', 120, f => !['path', 'track', 'rail', 'transit', 'ferry'].includes(f.properties.class));
+  return street || nearest('place', 60, f => ['city', 'town', 'village', 'suburb', 'quarter', 'neighbourhood'].includes(f.properties.class)) || '';
+}
+function arrange() {
+  const groups = new Map();
+  for (const p of pins) { const k = p.lng + ',' + p.lat; groups.has(k) ? groups.get(k).push(p) : groups.set(k, [p]); }
+  for (const g of groups.values()) {
+    const rows = Math.ceil(g.length / 4);
+    g.forEach((p, i) => {
+      const row = Math.floor(i / 4), inRow = Math.min(4, g.length - row * 4);
+      markers.get(p.id)?.setOffset([(i % 4 - (inRow - 1) / 2) * 40, (row - (rows - 1) / 2) * 40]);
+    });
+  }
+}
+function draw(p) {
+  const el = document.createElement('button'), img = new Image();
+  el.className = 'pin'; el.setAttribute('aria-label', 'Segnaposto: ' + title(p));
+  img.src = 'pin.svg?v=3'; img.alt = ''; el.append(img);
+  el.onclick = e => { e.stopPropagation(); placing ? addPin(p.lng, p.lat, p.place) : open(p); };
+  markers.set(p.id, new maplibregl.Marker({ element: el }).setLngLat([p.lng, p.lat]).addTo(map));
+}
+let target = null, searchNo = 0;
+function clearTarget() { target?.marker.remove(); target = null; setPlacing(false); }
+function hideFound() { searchNo++; $('found').hidden = true; }
+function showFound(items) { $('found').replaceChildren(...items); $('found').hidden = false; }
+function foundText(t) { const li = document.createElement('li'), p = document.createElement('p'); p.setAttribute('role', 'status'); p.textContent = t; li.append(p); return li; }
+const COUNTRIES = 'al,ad,at,by,be,ba,bg,hr,cy,cz,dk,ee,fo,fi,fr,de,gi,gr,gg,hu,is,ie,im,it,je,xk,lv,li,lt,lu,mt,md,mc,me,nl,mk,no,pl,pt,ro,ru,sm,rs,sk,si,es,se,ch,tr,ua,gb,va'.split(','), ONE_COUNTRY = false;
+const ZONE = [-25, 34, 45, 72];
+const fold = t => t.toLowerCase().replace(/ß/g, 'ss').replace(/ł/g, 'l').replace(/ø/g, 'o').replace(/æ/g, 'ae').replace(/ё/g, 'е').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const words = t => fold(t).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// Abbreviazioni per esteso, senza interno, scala e piano.
+function tidy(q) {
+  const B = '(?<![\\p{L}\\p{N}])', rules = [
+    ['(?<=\\d.*)(?:interno|int|scala|piano|appartamento|apt|apartment|flat|wohnung|whg|квартира|кв|подъезд|этаж|офис|строение|стр)(?:\\.\\s*|\\s+)(?:\\d+\\p{L}?|\\p{L})(?![\\p{L}\\p{N}])', ''],
+    ['(?:n\\.?\\s?[°º]|nr\\.|no\\.|n\\.|№|дом\\s|д\\.)\\s*(?=\\d)', ''],
+    ['(?:v\\.le|vle\\.?)\\s*(?=\\p{L})', 'viale '], ['(?:p\\.?\\s?z?za|p\\.zza)\\.?\\s+', 'piazza '], ['c\\.so\\s*', 'corso '], ['l\\.go\\s*', 'largo '], ['v\\.\\s*(?=\\p{L})', 'via '],
+    ['(?:bd|bld|blvd|boul)\\.?\\s+(?=\\p{L})', 'boulevard '], ['(?:avda|avd)\\.?\\s+', 'avenida '], ['c/\\s*', 'calle '],
+    ['ul\\.\\s*', ''], ['ул(?:\\.\\s*|\\s+)', 'улица '], ['(?:пр-т|пр-кт|просп(?!ект))\\.?\\s*', 'проспект '], ['пер\\.\\s*', 'переулок '], ['наб\\.\\s*', 'набережная '], ['(?:б-р|бул\\.)\\s*', 'бульвар '], ['пл\\.\\s*', 'площадь '], ['ш\\.\\s*', 'шоссе ']
+  ];
+  for (const [re, to] of rules) q = q.replace(new RegExp(B + re, 'giu'), to);
+  return q.replace(/(\p{L})(s)tr\.(?=\s|\d|,|$)/giu, '$1$2traße ').replace(/\s+/g, ' ').replace(/\s+,/g, ',').replace(/^[\s,]+|[\s,]+$/g, '');
+}
+// Il numero civico è l'ultimo numero breve (i CAP hanno cinque cifre).
+function houseOf(q) {
+  const m = q.match(/(?<![\p{L}\p{N}])\d{1,4}(?:\s?[a-zа-я](?![\p{L}\p{N}]))?(?:\/\d+)?(?![\p{L}\p{N}])/giu);
+  return m ? m[m.length - 1].replace(/\s/g, '').toLowerCase() : '';
+}
+function near(a, b) {
+  if (a === b) return 1;
+  if (/\d/.test(a)) return 0;
+  if (a.length > 2 && b.startsWith(a)) return 0.95;
+  if (a.length < 4 || Math.abs(a.length - b.length) > 2) return 0;
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++) next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] !== b[j - 1]));
+    row = next;
+  }
+  return row[b.length] <= (a.length > 7 ? 2 : 1) ? 0.8 : 0;
+}
+const regions = new Intl.DisplayNames(['it'], { type: 'region' });
+const countryName = c => { try { return regions.of(c.toUpperCase()); } catch { return ''; } };
+// Di norma si cerca in Europa; con «Mondo» o con la mappa altrove, ovunque.
+let wholeWorld = false;
+const anywhere = () => {
+  const c = map.getCenter().wrap();
+  return wholeWorld || c.lng < ZONE[0] || c.lng > ZONE[2] || c.lat < ZONE[1] || c.lat > ZONE[3];
+};
+const closeUp = () => map.getZoom() >= 7;
+function score(x, q, house) {
+  const want = words(q).filter(w => !/^\d/.test(w) || w.length === 5), have = words(x.all);
+  let got = 0, sum = 0;
+  for (const w of want) { sum += w.length; got += w.length * Math.max(0, ...have.map(h => near(w, h))); }
+  let s = sum ? 10 * got / sum : 0;
+  if (house) s += x.house === house ? 4 : x.house && x.house.split(/[^\p{L}\p{N}]/u)[0] === house ? 3 : x.house ? -2 : 0;
+  if (closeUp()) {
+    const c = map.getCenter(), km = c.distanceTo(new maplibregl.LngLat(x.lng, x.lat)) / 1000;
+    s -= 1.2 * Math.log10(1 + km);
+  }
+  return s - x.rank * 0.15;
+}
+function item(x) {
+  const line = x.street && (x.house ? x.street + ', ' + x.house : x.street);
+  const head = (x.wantHouse && x.house && line) || x.name || line;
+  const country = countryName(x.cc);
+  const rest = [...new Set([line, x.city, ONE_COUNTRY && x.city && COUNTRIES.includes((x.cc || '').toLowerCase()) ? '' : country])].filter(t => t && t !== head && !(t === x.street && head.startsWith(t)));
+  return { ...x, head, rest: rest.join(', '), all: [x.name, x.street, x.city, x.extra, country].filter(Boolean).join(' ') };
+}
+let photonOff = 0;
+async function photon(q, house, signal) {
+  const p = new URLSearchParams({ q, limit: 12 }), wide = anywhere();
+  if (!wide) p.set('bbox', ZONE.join(','));
+  if (closeUp()) { const c = map.getCenter(); p.set('lat', c.lat.toFixed(2)); p.set('lon', c.lng.toFixed(2)); p.set('zoom', 11); }
+  if (Date.now() < photonOff) throw new Error('pause');
+  const res = await fetch('https://photon.komoot.io/api/?' + p, { signal }).catch(e => { if (e.name !== 'AbortError') photonOff = Date.now() + 300000; throw e; });
+  if (!res.ok) { photonOff = Date.now() + 300000; throw new Error(res.status); }
+  return (await res.json()).features.filter(f => wide || COUNTRIES.includes((f.properties.countrycode || '').toLowerCase())).map((f, rank) => {
+    const o = f.properties, e = o.extent, isStreet = o.type === 'street';
+    return item({
+      key: (o.osm_type || '') + o.osm_id, rank, wantHouse: !!house, lng: f.geometry.coordinates[0], lat: f.geometry.coordinates[1],
+      name: isStreet ? '' : o.name, street: isStreet ? o.name : o.street, house: (o.housenumber || '').toLowerCase(),
+      city: o.city || o.county || o.state || '', extra: [o.postcode, o.district, o.locality, o.state, o.country].join(' '), cc: o.countrycode,
+      box: !isStreet && !o.street && e ? [[e[0], e[3]], [e[2], e[1]]] : null
+    });
+  }).filter(x => x.head);
+}
+async function nominatim(q, house, nearby) {
+  const p = new URLSearchParams({ q, format: 'jsonv2', addressdetails: 1, limit: 8, 'accept-language': 'it' });
+  if (!anywhere()) p.set('countrycodes', COUNTRIES.join(','));
+  if (closeUp()) { const b = map.getBounds(); p.set('viewbox', [b.getWest(), b.getNorth(), b.getEast(), b.getSouth()].map(n => n.toFixed(2)).join(',')); }
+  if (nearby) {
+    const c = map.getCenter();
+    p.set('viewbox', [c.lng - 0.12, c.lat + 0.08, c.lng + 0.12, c.lat - 0.08].map(n => n.toFixed(2)).join(',')); p.set('bounded', 1);
+  }
+  const res = await fetch('https://nominatim.openstreetmap.org/search?' + p);
+  if (!res.ok) throw new Error(res.status);
+  return (await res.json()).map((o, rank) => {
+    const a = o.address || {}, street = a.road || a.pedestrian || a.square || '', b = (o.boundingbox || []).map(Number);
+    return item({
+      key: (o.osm_type || ' ')[0].toUpperCase() + o.osm_id, rank, wantHouse: !!house, lng: +o.lon, lat: +o.lat,
+      name: o.name === street ? '' : o.name || (street ? '' : o.display_name.split(',')[0]), street, house: (a.house_number || '').toLowerCase(),
+      city: a.city || a.town || a.village || a.municipality || a.hamlet || a.state || '', extra: o.display_name, cc: a.country_code || '',
+      box: !street && b.length === 4 ? [[b[2], b[0]], [b[3], b[1]]] : null
+    });
+  }).filter(x => x.head);
+}
+function rankAll(lists, q, house) {
+  const keys = new Set(), names = new Set();
+  return lists.flat().map(x => ({ ...x, score: score(x, q, house) })).sort((a, b) => b.score - a.score).filter(x => {
+    const n = fold(x.head + '|' + x.city + '|' + x.cc);
+    if (keys.has(x.key) || names.has(n)) return false;
+    keys.add(x.key); names.add(n); return true;
+  });
+}
+const cityHits = q => {
+  const w = fold(q);
+  return CITIES.filter(([n]) => fold(n).startsWith(w)).slice(0, 2).map(([n, lng, lat]) => ({ head: n, rest: '', lng, lat, zoom: 12 }));
+};
+function pointIn(q) {
+  const m = q.match(/(-?\d{1,2}\.\d{3,})\s*[,;\s]\s*(-?\d{1,3}\.\d{3,})/);
+  return m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180 ? { head: m[1] + ', ' + m[2], rest: '', lat: +m[1], lng: +m[2] } : null;
+}
+function row(x) {
+  const li = document.createElement('li'), btn = document.createElement('button'), small = document.createElement('small');
+  btn.type = 'button'; btn.textContent = x.head; small.textContent = x.rest; btn.append(small);
+  btn.onclick = () => {
+    hideFound(); clearTarget(); close();
+    const el = document.createElement('div');
+    el.className = 'target';
+    target = { lng: x.lng, lat: x.lat, place: x.rest ? x.head + ', ' + x.rest : x.head, marker: new maplibregl.Marker({ element: el }).setLngLat([x.lng, x.lat]).addTo(map) };
+    $('q').value = x.head; $('q').blur(); setPlacing(false);
+    if (x.box && x.box[1][1] - x.box[0][1] > 0.02) map.fitBounds(x.box, { padding: 40, maxZoom: 16 });
+    else map.flyTo({ center: [x.lng, x.lat], zoom: x.zoom || 16.5 });
+  };
+  li.append(btn); return li;
+}
+// Elenco delle vie della città (Overpass), scaricato una volta: serve a tollerare gli errori di battitura.
+const areas = new Map();
+function areaOf(q) {
+  const w = words(q);
+  for (const [name, lng, lat] of CITIES) {
+    const n = words(name), at = w.findIndex((_, i) => n.every((t, k) => near(w[i + k] || '', t) >= 0.8 && (w[i + k] || '').length >= t.length - 1));
+    const want = w.filter((_, i) => i < at || i >= at + n.length);
+    if (at >= 0 && want.some(t => t.length > 3 && !/^\d/.test(t))) return { name, lng, lat, want };
+  }
+  if (map.getZoom() < 11) return null;
+  const c = map.getCenter();
+  return { name: '', lng: c.lng, lat: c.lat, want: w };
+}
+async function loadStreets(a) {
+  const key = a.lat.toFixed(1) + ',' + a.lng.toFixed(1);
+  if (areas.has(key)) return areas.get(key);
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 9000);
+  const job = fetch('https://overpass-api.de/api/interpreter', {
+    method: 'POST', signal: stop.signal,
+    body: new URLSearchParams({ data: `[out:json][timeout:8];way(around:5000,${a.lat.toFixed(2)},${a.lng.toFixed(2)})[highway][highway!~"^(footway|path|steps|track|service|cycleway)$"][name];out tags center qt;` })
+  }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(d => {
+    const list = new Map();
+    for (const e of d.elements) if (e.center && !list.has(e.tags.name)) list.set(e.tags.name, { name: e.tags.name, lng: e.center.lon, lat: e.center.lat });
+    return [...list.values()];
+  }).finally(() => clearTimeout(timer));
+  areas.set(key, job);
+  job.catch(() => setTimeout(() => areas.delete(key), 60000));
+  return job;
+}
+function likeStreets(list, a) {
+  const want = a.want.filter(w => !/^\d/.test(w) && w.length > 1);
+  if (!want.length) return [];
+  return list.map(x => {
+    const have = words(x.name), fit = want.map(w => Math.max(0, ...have.map(h => near(w, h))));
+    return { ...x, city: a.name, s: Math.min(...fit) < 0.8 ? 0 : fit.reduce((p, c) => p + c) / want.length - have.length * 0.01 };
+  }).filter(x => x.s).sort((p, c) => c.s - p.s).slice(0, 5);
+}
+async function findStreets(q) {
+  const a = areaOf(q);
+  if (!a || !a.want.some(w => w.length > 3)) return [];
+  return likeStreets(await loadStreets(a).catch(() => []), a);
+}
+function streetRow(x, house) {
+  const li = row({ head: x.name + (house ? ', ' + house : ''), rest: x.city || 'Su questa mappa', lng: x.lng, lat: x.lat });
+  if (house) li.firstChild.onclick = () => { $('q').value = x.name + ', ' + house + (x.city ? ', ' + x.city : ''); search($('q').value); };
+  return li;
+}
+const withCities = (cities, found) => [...cities, ...found.filter(x => !cities.some(c => Math.hypot(c.lng - x.lng, c.lat - x.lat) < 0.15 && !x.street))].slice(0, 7);
+// Suggerimenti durante la digitazione: Photon, con una pausa tra le richieste.
+let typing, asked;
+function suggest() {
+  clearTimeout(typing); asked?.abort();
+  const raw = $('q').value.trim(), q = tidy(raw);
+  if (q.length < 3) return;
+  const at = pointIn(raw), cities = cityHits(q);
+  if (at) return showFound([row(at)]);
+  const house = houseOf(q);
+  if (cities.length) showFound(cities.map(row));
+  const no = searchNo;
+  typing = setTimeout(async () => {
+    asked = new AbortController();
+    const [near4, far] = await Promise.all([findStreets(q), photon(q, house, asked.signal).catch(() => [])]);
+    if (no !== searchNo) return;
+    const all = withCities(cities, rankAll([far], q, house)), seen = new Set(all.map(x => fold(x.street || x.head)));
+    const here = near4.filter(x => !seen.has(fold(x.name))).slice(0, 4).map(x => streetRow(x, house));
+    if (all.length || here.length) showFound([...here, ...all.map(row)].slice(0, 7));
+  }, 450);
+}
+// Ricerca completa: due servizi insieme, risultati uniti e ordinati.
+async function search(raw) {
+  clearTimeout(typing); asked?.abort();
+  const no = ++searchNo, at = pointIn(raw);
+  let q = tidy(raw);
+  const house = houseOf(q), cities = cityHits(q);
+  if (at) return showFound([row(at)]);
+  if (!q) return;
+  showFound([foundText('Cerco…')]);
+  const got = await Promise.allSettled([nominatim(q, house), photon(q, house)]);
+  if (no !== searchNo) return;
+  let lists = got.map(g => g.value || []), note = '';
+  const fits = x => {
+    if (!closeUp()) return score(x, q, house) > 9;
+    const named = words(x.city).some(c => c.length > 2 && words(q).some(w => near(w, c) >= 0.8));
+    return score(x, q, house) > 5 && (named || map.getCenter().distanceTo(new maplibregl.LngLat(x.lng, x.lat)) < 60000);
+  };
+  const exact = l => l.flat().some(x => house && (x.house === house || x.house.split(/[^\p{L}\p{N}]/u)[0] === house) && fits(x));
+  const poor = house ? !exact(lists) : !lists.flat().length, close = poor ? await findStreets(q) : [], fix = close[0];
+  if (no !== searchNo) return;
+  if (fix) {
+    await new Promise(ok => setTimeout(ok, 1100));
+    if (no !== searchNo) return;
+    q = fix.name + (house ? ' ' + house : '') + (fix.city ? ', ' + fix.city : '');
+    lists.push(await nominatim(q, house, !fix.city).catch(() => []));
+    if (no !== searchNo) return;
+  }
+  if (house && !exact(lists) && /[a-z]/i.test(q) && !q.toLowerCase().startsWith(house)) {
+    const k = q.toLowerCase().lastIndexOf(house);
+    await new Promise(ok => setTimeout(ok, 1100));
+    if (no !== searchNo) return;
+    if (k > 0) lists.push(await nominatim(house + ' ' + tidy(q.slice(0, k) + ' ' + q.slice(k + house.length)), house).catch(() => []));
+    if (no !== searchNo) return;
+  }
+  if (house && !exact(lists)) {
+    const i = q.toLowerCase().lastIndexOf(house), street = i < 0 ? '' : tidy(q.slice(0, i) + ' ' + q.slice(i + house.length));
+    if (words(street).length) {
+      await new Promise(ok => setTimeout(ok, 1100));
+      if (no !== searchNo) return;
+      lists.push(await nominatim(street, '').catch(() => []));
+      if (no !== searchNo) return;
+      note = 'Numero civico non trovato con certezza: ecco i risultati più vicini.';
+    }
+  }
+  const all = withCities(cities, rankAll(lists, q, house));
+  if (all.length) return showFound([...(note ? [foundText(note)] : []), ...all.map(row)]);
+  showFound([foundText(got.every(g => g.status === 'rejected') ? 'La ricerca non risponde. Controlla la connessione e riprova.' : 'Nessun risultato. Prova ad aggiungere la città.')]);
+}
+function addPin(lng, lat, place) {
+  const p = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), lng, lat, place, note: '', at: Date.now() };
+  pins.push(p); store(); navigator.storage?.persist?.(); draw(p); arrange(); clearTarget();
+  say('Fatto. Tocca il segnaposto per scrivere una nota', 4000);
+  return p;
+}
+function setPlacing(on) {
+  placing = on;
+  $('add').setAttribute('aria-pressed', on);
+  $('add').textContent = on ? 'Annulla' : target ? 'Metti il segnaposto qui' : 'Metti un segnaposto';
+  $('map').classList.toggle('placing', on);
+  say(on ? 'Tocca un punto sulla mappa' : '');
+}
+function commit() {
+  if (!current) return;
+  const note = $('text').value.trim();
+  if (note !== current.note) { current.note = note; current.up = Date.now(); }
+  store();
+}
+function close() {
+  commit();
+  if (current) markers.get(current.id)?.getElement().classList.remove('active');
+  current = null; $('sheet').hidden = true; $('add').hidden = false;
+}
+function open(p) {
+  close(); setPlacing(false);
+  current = p;
+  $('date').value = isoDay(p.at);
+  $('text').value = p.note;
+  $('sheet').hidden = false; $('add').hidden = true;
+  markers.get(p.id)?.getElement().classList.add('active');
+  $('text').focus();
+}
+const sorted = () => [...pins].sort((a, b) => isoDay(a.at).localeCompare(isoDay(b.at)));
+function asText() {
+  return 'Ho scopato qui\n\n' + sorted().map((p, i) => `${i + 1}. ${p.note || 'Senza nota'}\n${title(p)}\n${date(p)}`).join('\n\n') + '\n';
+}
+function wrap(c, text, width) {
+  const out = [];
+  for (const para of text.split('\n')) {
+    let line = '';
+    for (let word of para.split(/\s+/)) {
+      if (line && c.measureText(line + ' ' + word).width <= width) { line += ' ' + word; continue; }
+      if (line) out.push(line);
+      while (c.measureText(word).width > width) {
+        const chars = [...word];
+        let n = chars.length;
+        while (n > 1 && c.measureText(chars.slice(0, n).join('')).width > width) n--;
+        out.push(chars.slice(0, n).join('')); word = chars.slice(n).join('');
+      }
+      line = word;
+    }
+    out.push(line);
+  }
+  return out;
+}
+// Le note vengono inserite nel PDF per poterle caricare su un altro telefono.
+function pack(list) {
+  let bin = '';
+  for (const b of new TextEncoder().encode(JSON.stringify(list))) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+function unpack(text) {
+  const m = text.match(/MAPNOTES1:([A-Za-z0-9+/=]+):END/);
+  if (!m) return null;
+  const list = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(m[1]), c => c.charCodeAt(0))));
+  return list.filter(p => p && Number.isFinite(p.lng) && Math.abs(p.lng) <= 180 && Number.isFinite(p.lat) && Math.abs(p.lat) <= 90 && Number.isFinite(p.at) && Math.abs(p.at) < 8.64e15)
+    .map(p => ({ id: String(p.id || ''), lng: p.lng, lat: p.lat, place: String(p.place || ''), note: String(p.note || ''), at: p.at, ...(Number.isFinite(p.up) ? { up: p.up } : {}) }));
+}
+// Nulla va perso: vince la modifica più recente e, nel dubbio, restano entrambe.
+function merge(list) {
+  const next = pins.map(p => ({ ...p })), same = (a, b) => a.lng === b.lng && a.lat === b.lat && a.note === b.note && isoDay(a.at) === isoDay(b.at);
+  let added = 0, changed = 0;
+  for (const p of list) {
+    if (next.some(x => same(x, p))) continue;
+    const mine = next.find(x => x.id === p.id);
+    if (mine && (p.up || 0) !== (mine.up || 0)) {
+      if ((p.up || 0) > (mine.up || 0)) { Object.assign(mine, p); changed++; }
+      continue;
+    }
+    next.push(mine || !p.id ? { ...p, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8) } : p); added++;
+  }
+  return { next, added, changed };
+}
+async function fromPdf(file) {
+  const say = t => $('exMsg').textContent = t;
+  let got;
+  try { got = unpack(new TextDecoder('latin1').decode(await file.arrayBuffer())); } catch { return say("Impossibile leggere il file. Riprova."); }
+  if (!got) return say("In questo file non ci sono note da caricare. Serve un PDF salvato dall'app dopo questo aggiornamento.");
+  const { next, added, changed } = merge(got);
+  if (!added && !changed) return say("Tutte le note di questo file ci sono già.");
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { return say("Spazio insufficiente: le note non sono state salvate."); }
+  navigator.storage?.persist?.();
+  markers.forEach(m => m.remove()); markers.clear();
+  pins = next;
+  if (map) { pins.forEach(draw); arrange(); }
+  list();
+  say('Note aggiunte: ' + added + (changed ? ', aggiornate: ' + changed : ''));
+}
+async function asPdf() {
+  const W = 1240, H = 1754, M = 110, X = M + 110, pages = [];
+  const serif = getComputedStyle(document.querySelector('h1')).fontFamily, sans = getComputedStyle(document.body).fontFamily;
+  let cv, c, y;
+  const flush = async () => pages.push(new Uint8Array(await (await new Promise(ok => cv.toBlob(ok, 'image/jpeg', 0.88))).arrayBuffer()));
+  const page = () => {
+    cv = document.createElement('canvas'); cv.width = W; cv.height = H; c = cv.getContext('2d');
+    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.textBaseline = 'top'; y = M;
+  };
+  const put = async (text, x, font, color, step) => {
+    if (y + step > H - M) { await flush(); page(); }
+    c.font = font; c.fillStyle = color; c.fillText(text, x, y); y += step;
+  };
+  page();
+  await put('Ho scopato qui', M, '600 56px ' + serif, '#5c1029', 110);
+  for (const [i, p] of sorted().entries()) {
+    const big = '32px ' + sans, small = '24px ' + sans;
+    c.font = big; const note = wrap(c, p.note || 'Senza nota', W - M - X);
+    c.font = small; const info = wrap(c, title(p) + ' · ' + date(p), W - M - X);
+    if (y + 44 + info.length * 34 > H - M) { await flush(); page(); }
+    c.font = '48px ' + serif; c.fillStyle = '#a81e4b'; c.fillText(i + 1, M, y - 8);
+    for (const l of note) await put(l, X, big, '#111', 44);
+    y += 6;
+    for (const l of info) await put(l, X, small, '#666', 34);
+    y += 44;
+  }
+  await flush();
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let size = 0;
+  const add = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); size += b.length; };
+  const obj = (n, ...body) => { offs[n] = size; add(n + ' 0 obj\n'); body.forEach(add); add('\nendobj\n'); };
+  add('%PDF-1.4\n');
+  const box = 3 + pages.length * 3, data = 'MAPNOTES1:' + pack(pins) + ':END';
+  obj(1, `<</Type/Catalog/Pages 2 0 R/MapNotes ${box} 0 R>>`);
+  obj(2, `<</Type/Pages/Count ${pages.length}/Kids[${pages.map((_, i) => 3 + i * 3 + ' 0 R').join(' ')}]>>`);
+  pages.forEach((jpg, i) => {
+    const n = 3 + i * 3, draw = 'q 595 0 0 842 0 0 cm /I Do Q';
+    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</I ${n + 1} 0 R>>>>/Contents ${n + 2} 0 R>>`);
+    obj(n + 1, `<</Type/XObject/Subtype/Image/Width ${W}/Height ${H}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`, jpg, '\nendstream');
+    obj(n + 2, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+  });
+  obj(box, `<</Length ${data.length}>>\nstream\n${data}\nendstream`);
+  const start = size;
+  add(`xref\n0 ${offs.length}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  add(`trailer\n<</Size ${offs.length}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
+}
+async function give(blob, ext) {
+  const name = 'note-' + isoDay(Date.now()) + '.' + ext, file = new File([blob], name, { type: blob.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+async function exportAs(btn, make, ext) {
+  btn.disabled = true; $('exMsg').textContent = '';
+  try { await give(await make(), ext); }
+  catch { $('exMsg').textContent = 'Impossibile creare il file. Riprova.'; }
+  btn.disabled = false;
+}
+function list() {
+  $('empty').hidden = pins.length > 0;
+  const byDate = sorted();
+  for (const el of [$('export').querySelector('span'), $('toPdf'), $('toTxt')]) el.hidden = !pins.length;
+  $('exMsg').textContent = '';
+  $('list').replaceChildren(...byDate.map((p, i) => {
+    const li = document.createElement('li'), b = document.createElement('button');
+    const n = document.createElement('span'), box = document.createElement('span'), t = document.createElement('span'), s = document.createElement('small');
+    n.className = 'n'; n.textContent = i + 1;
+    t.className = p.note ? 't' : 't none'; t.textContent = p.note || 'Senza nota';
+    s.textContent = title(p) + ' · ' + date(p);
+    box.append(t, s); b.append(n, box); li.append(b);
+    b.onclick = () => { tab(false); map?.jumpTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14) }); open(p); };
+    return li;
+  }));
+}
+function tab(notes) {
+  close(); setPlacing(false);
+  $('notes').hidden = !notes;
+  $('tabNotes').setAttribute('aria-selected', notes);
+  $('tabMap').setAttribute('aria-selected', !notes);
+  if (notes) list();
+}
+
+$('toPdf').onclick = e => exportAs(e.currentTarget, asPdf, 'pdf');
+$('fromPdf').onclick = () => $('pdfFile').click();
+$('pdfFile').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) await fromPdf(f); };
+$('toTxt').onclick = e => exportAs(e.currentTarget, () => new Blob(['\ufeff' + asText()], { type: 'text/plain;charset=utf-8' }), 'txt');
+$('tabMap').onclick = () => tab(false);
+$('tabNotes').onclick = () => tab(true);
+$('text').oninput = () => { if (current) { current.note = $('text').value; current.up = Date.now(); store(); } };
+$('date').onchange = () => {
+  const v = $('date').value;
+  if (current && v) { current.at = new Date(v + 'T12:00').getTime(); current.up = Date.now(); store(); }
+};
+$('sheet').onsubmit = e => { e.preventDefault(); close(); };
+$('more').onclick = () => {
+  if (!current) return;
+  const { lng, lat, place } = current;
+  close(); open(addPin(lng, lat, place));
+};
+$('del').onclick = () => {
+  if (!current || !confirm("Eliminare il segnaposto e la nota? Non si potranno recuperare.")) return;
+  const p = current; close();
+  markers.get(p.id)?.remove(); markers.delete(p.id);
+  pins = pins.filter(x => x !== p); store(); arrange();
+};
+addEventListener('keydown', e => { if (e.key === 'Escape') { hideFound(); close(); setPlacing(false); } });
+
+const VIEW = [[-24, 34.5], [44, 71]];
+async function start() {
+  const style = await (await fetch('https://tiles.openfreemap.org/styles/positron')).json();
+  for (const l of style.layers) {
+    if (l.layout?.['text-field'] && JSON.stringify(l.layout['text-field']).includes('name'))
+      l.layout['text-field'] = ['coalesce', ['get', 'name:it'], ['get', 'name:latin'], ['get', 'name']];
+  }
+  const fills = { background: '#ffe1e8', park: '#ffd0da', water: '#f58aa6', landuse_residential: '#ffe1e8', landcover_wood: '#ffcbd6', building: '#fbbccb', landcover_ice_shelf: '#fff2f5', landcover_glacier: '#fff2f5', 'aeroway-area': '#fff2f5', road_area_pier: '#ffe1e8' };
+  for (const l of style.layers) {
+    const paint = l.paint ||= {}, road = l['source-layer'] === 'transportation' && l.type === 'line';
+    if (fills[l.id]) paint[l.type === 'background' ? 'background-color' : 'fill-color'] = fills[l.id];
+    if (l.id === 'building') paint['fill-outline-color'] = '#ee9db1';
+    if (l.id === 'waterway') paint['line-color'] = '#f58aa6';
+    if (l.id.startsWith('boundary')) paint['line-color'] = '#c4436a';
+    if (road && l.id.endsWith('casing')) paint['line-color'] = '#e07593';
+    if (road && l.id.endsWith('subtle')) paint['line-color'] = '#ef9ab0';
+    if (l.id === 'highway_minor' || l.id === 'highway_path') { paint['line-color'] = '#fff'; paint['line-opacity'] = 1; }
+    if (l.type === 'symbol' && l.layout?.['text-field']) {
+      const water = l['source-layer'].startsWith('water');
+      paint['text-color'] = water ? '#fff' : '#5c1029';
+      paint['text-halo-color'] = water ? '#b83a61' : '#fff';
+      paint['text-halo-width'] = 1.3;
+    }
+    if (l.id.startsWith('railway')) paint['line-color'] = l.id.endsWith('dashline') ? '#fff2f5' : '#e6a0b2';
+    if (l.id.startsWith('aeroway') && l.type === 'line') paint['line-color'] = '#fff2f5';
+    if (l.id === 'highway-name-minor') l.minzoom = 14;
+    if (l.id.startsWith('label_city')) l.minzoom = 5;
+  }
+  style.sources.cities = { type: 'geojson', data: { type: 'FeatureCollection', features: CITIES.map(([name, lng, lat], i) => ({ type: 'Feature', properties: { name, rank: i }, geometry: { type: 'Point', coordinates: [lng, lat] } })) } };
+  const font = style.layers.find(l => l.id === 'label_city').layout['text-font'];
+  style.layers.push(
+    { id: 'city-dots', type: 'circle', source: 'cities', maxzoom: 5, paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 0, 2, 4, 4], 'circle-color': '#a81e4b', 'circle-stroke-color': '#fff', 'circle-stroke-width': 1 } },
+    { id: 'city-names', type: 'symbol', source: 'cities', maxzoom: 5, layout: { 'text-field': ['get', 'name'], 'text-font': font, 'text-size': ['interpolate', ['linear'], ['zoom'], 0, 10, 4, 14], 'text-variable-anchor': ['left', 'right', 'top', 'bottom'], 'text-radial-offset': 0.5, 'text-justify': 'auto', 'text-padding': 1, 'symbol-sort-key': ['get', 'rank'] }, paint: { 'text-color': '#5c1029', 'text-halo-color': '#fff', 'text-halo-width': 1.3 } });
+  map = new maplibregl.Map({ container: 'map', style, bounds: VIEW, fitBoundsOptions: { padding: 10 }, dragRotate: false, attributionControl: { compact: false } });
+  map.touchZoomRotate.disableRotation();
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+  pins.forEach(draw); arrange();
+  $('world').onclick = () => { wholeWorld = true; map.fitBounds([[-168, -55], [190, 74]], { padding: 6 }); };
+  $('europe').onclick = () => { wholeWorld = false; map.fitBounds(VIEW, { padding: 10 }); };
+  $('rimini').onclick = () => { wholeWorld = false; map.flyTo({ center: [12.5695, 44.0610], zoom: 13.2 }); };
+  $('add').onclick = () => target && !placing ? addPin(target.lng, target.lat, target.place) : setPlacing(!placing);
+  $('search').onsubmit = e => { e.preventDefault(); const q = $('q').value.trim(); if (q) search(q); };
+  $('q').oninput = () => { hideFound(); if (target) clearTarget(); suggest(); };
+  $('search').onkeydown = e => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.key], all = [...$('found').querySelectorAll('button')];
+    if (!step || $('found').hidden || !all.length) return;
+    e.preventDefault();
+    const i = all.indexOf(document.activeElement) + step;
+    (i < 0 ? $('q') : all[Math.min(i, all.length - 1)]).focus();
+  };
+  map.on('click', e => {
+    hideFound();
+    if (!placing) return close();
+    addPin(e.lngLat.wrap().lng, e.lngLat.lat, placeName(e.point));
+  });
+}
+$('search').onsubmit = e => e.preventDefault();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
+// Primo accesso: la parola non viene salvata, resta solo il segno che l'app è stata aperta.
+const OPENED = 'europa-aperta';
+let opened = false;
+try { opened = !!localStorage.getItem(OPENED); } catch {}
+async function unlock(word) {
+  const res = await fetch('secret.bin', { cache: 'no-store' });
+  if (!res.ok) throw new Error('net');
+  const raw = new Uint8Array(await res.arrayBuffer());
+  const text = word.normalize('NFC').toLowerCase().trim().split(/\s+/).join(' ');
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(text), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: raw.slice(0, 16), iterations: 600000 }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  await crypto.subtle.decrypt({ name: 'AES-GCM', iv: raw.slice(16, 28) }, key, raw.slice(28));
+}
+if (!opened) {
+  const lock = $('lock'), btn = lock.querySelector('button');
+  lock.showModal();
+  lock.oncancel = e => e.preventDefault();
+  lock.onclose = () => { if (!opened) lock.showModal(); };
+  lock.querySelector('form').onsubmit = async e => {
+    e.preventDefault();
+    btn.disabled = true; $('wrong').textContent = 'Controllo…';
+    try {
+      await unlock($('word').value);
+      try { localStorage.setItem(OPENED, '1'); } catch {}
+      opened = true; $('word').value = ''; lock.close();
+    } catch (err) {
+      $('wrong').textContent = err.name === 'OperationError' ? 'Parola sbagliata' : 'Impossibile caricare. Controlla la connessione';
+    }
+    btn.disabled = false;
+  };
+}
+start().catch(() => say('La mappa non si è caricata. Controlla la connessione e aggiorna la pagina'));
+</script>
+</body>
+</html>
